@@ -38,3 +38,9 @@ class TicketUpdate(BaseModel):
         if value is None:
             raise ValueError(f"Value of {info.field_name} cannot be null.")
         return value
+
+
+class TicketPage(BaseModel):
+    data: list[TicketRead]
+    limit: int
+    offset: int
