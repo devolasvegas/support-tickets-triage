@@ -71,7 +71,7 @@ class Ticket(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     status: Mapped[Status] = mapped_column(_str_enum(Status, "status"))
-    priority: Mapped[int] = mapped_column(SmallInteger)
+    priority: Mapped[Priority] = mapped_column(SmallInteger)
     plan_tier: Mapped[PlanTier] = mapped_column(_str_enum(PlanTier, "plan_tier"))
     category: Mapped[Category] = mapped_column(_str_enum(Category, "category"))
     subject: Mapped[str] = mapped_column(String(255))
