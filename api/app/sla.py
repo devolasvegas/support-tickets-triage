@@ -24,6 +24,21 @@ TIER_MULTIPLIER: Mapping[PlanTier, float] = MappingProxyType(
 
 
 def compute_sla_due_at(
-    created_at: datetime, priority: Priority, plan_tier: PlanTier
+    start: datetime, priority: Priority, plan_tier: PlanTier
 ) -> datetime:
-    return created_at + BASE_SLA[priority] * TIER_MULTIPLIER[plan_tier]
+    return start + BASE_SLA[priority] * TIER_MULTIPLIER[plan_tier]
+
+
+def recompute_sla_due_at(
+    current_due_at: datetime,
+    prev_priority: Priority,
+    new_priority: Priority,
+    plan_tier: PlanTier,
+    created_at: datetime,
+    now: datetime,
+) -> datetime:
+    # Priority is an IntEnum where URGENT=1, so a smaller value is an escalation.
+    if new_priority < prev_priority:
+        return min(current_due_at, compute_sla_due_at(now, new_priority, plan_tier))
+
+    return compute_sla_due_at(created_at, new_priority, plan_tier)
