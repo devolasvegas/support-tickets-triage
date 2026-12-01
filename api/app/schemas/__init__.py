@@ -1,3 +1,3 @@
-from app.schemas.ticket import TicketPage, TicketRead, TicketUpdate
+from app.schemas.ticket import TicketPage, TicketQuery, TicketRead, TicketUpdate
 
-__all__ = ["TicketPage", "TicketRead", "TicketUpdate"]
+__all__ = ["TicketPage", "TicketQuery", "TicketRead", "TicketUpdate"]

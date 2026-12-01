@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app import db
 from app.models import Ticket
-from app.schemas import TicketPage, TicketRead, TicketUpdate
+from app.schemas import TicketPage, TicketQuery, TicketRead, TicketUpdate
 from app.sla import recompute_sla_due_at
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -24,21 +24,20 @@ async def read_ticket(session: db.SessionDep, ticket_id: int) -> Ticket:
 
 @router.get("")
 async def read_tickets(
+    query: Annotated[TicketQuery, Query()],
     session: db.SessionDep,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TicketPage:
     tickets = (
         await session.scalars(
             select(Ticket)
             .order_by(Ticket.created_at.desc(), Ticket.id.desc())
-            .limit(limit)
-            .offset(offset)
+            .limit(query.limit)
+            .offset(query.offset)
         )
     ).all()
 
     return TicketPage.model_validate(
-        {"data": tickets, "limit": limit, "offset": offset}
+        {"data": tickets, "limit": query.limit, "offset": query.offset}
     )
 
 
