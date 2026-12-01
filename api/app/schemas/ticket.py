@@ -62,9 +62,6 @@ class TicketQuery(BaseModel):
     priority: Priority | None
     plan_tier: PlanTier | None
     category: Category | None
-    subject: str | None
-    body: str | None
-    customer: str | None
     assignee: str | None
     created_before: datetime | None
     created_after: datetime | None
