@@ -29,3 +29,6 @@ api:
 seed:
     uv run python seed_tickets.py
 
+[working-directory: 'api']
+api-test:
+    pytest
