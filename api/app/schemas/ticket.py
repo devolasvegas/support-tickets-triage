@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal, Self
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -56,17 +57,18 @@ class TicketPage(BaseModel):
 
 class TicketQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
     limit: int = Field(20, ge=1, le=200)
     offset: int = Field(0, ge=0)
-    status: Status | None
-    priority: Priority | None
-    plan_tier: PlanTier | None
-    category: Category | None
-    assignee: str | None
-    created_before: datetime | None
-    created_after: datetime | None
-    sla_due_before: datetime | None
-    sla_due_after: datetime | None
+    status: list[Status] | None = None
+    priority: list[Priority] | None = None
+    plan_tier: list[PlanTier] | None = None
+    category: list[Category] | None = None
+    assignee: str | None = None
+    created_before: AwareDatetime | None = None
+    created_after: AwareDatetime | None = None
+    sla_due_before: AwareDatetime | None = None
+    sla_due_after: AwareDatetime | None = None
     sort_by: Literal[
         "status",
         "priority",
@@ -82,20 +84,20 @@ class TicketQuery(BaseModel):
     @model_validator(mode="after")
     def is_valid_date_range(self) -> Self:
         if (
-            self.created_after
-            and self.created_before
-            and self.created_after > self.created_before
+            self.created_after is not None
+            and self.created_before is not None
+            and self.created_after >= self.created_before
         ):
             raise ValueError(
-                "Value of 'created_after' cannot be later than 'created_before'."
+                "Value of 'created_after' must be earlier than 'created_before'."
             )
 
         if (
-            self.sla_due_after
-            and self.sla_due_before
-            and self.sla_due_after > self.sla_due_before
+            self.sla_due_after is not None
+            and self.sla_due_before is not None
+            and self.sla_due_after >= self.sla_due_before
         ):
             raise ValueError(
-                "Value of 'sla_due_after' cannot be later than 'sla_due_before'."
+                "Value of 'sla_due_after' must be earlier than 'sla_due_before'."
             )
         return self

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 
 from app import db
 from app.models import Ticket
@@ -27,10 +27,46 @@ async def read_tickets(
     query: Annotated[TicketQuery, Query()],
     session: db.SessionDep,
 ) -> TicketPage:
+    conditions: list[ColumnElement[bool]] = []
+
+    if query.status is not None:
+        conditions.append(Ticket.status.in_(query.status))
+
+    if query.priority is not None:
+        conditions.append(Ticket.priority.in_(query.priority))
+
+    if query.plan_tier is not None:
+        conditions.append(Ticket.plan_tier.in_(query.plan_tier))
+
+    if query.category is not None:
+        conditions.append(Ticket.category.in_(query.category))
+
+    if query.assignee is not None:
+        conditions.append(Ticket.assignee == query.assignee)
+
+    if query.created_before is not None:
+        conditions.append(Ticket.created_at < query.created_before)
+
+    if query.created_after is not None:
+        conditions.append(Ticket.created_at >= query.created_after)
+
+    if query.sla_due_before is not None:
+        conditions.append(Ticket.sla_due_at < query.sla_due_before)
+
+    if query.sla_due_after is not None:
+        conditions.append(Ticket.sla_due_at >= query.sla_due_after)
+
+    sort_column = getattr(Ticket, query.sort_by)
+    sort_clause = sort_column.desc() if query.sort_dir == "desc" else sort_column.asc()
+    tie_breaker_clause = (
+        Ticket.id.desc() if query.sort_dir == "desc" else Ticket.id.asc()
+    )
+
     tickets = (
         await session.scalars(
             select(Ticket)
-            .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+            .where(*conditions)
+            .order_by(sort_clause, tie_breaker_clause)
             .limit(query.limit)
             .offset(query.offset)
         )
