@@ -1,3 +1,17 @@
-from app.schemas.ticket import TicketPage, TicketQuery, TicketRead, TicketUpdate
+from app.schemas.ticket import (
+    SortBy,
+    SortDir,
+    TicketPage,
+    TicketQuery,
+    TicketRead,
+    TicketUpdate,
+)
 
-__all__ = ["TicketPage", "TicketQuery", "TicketRead", "TicketUpdate"]
+__all__ = [
+    "SortBy",
+    "SortDir",
+    "TicketPage",
+    "TicketQuery",
+    "TicketRead",
+    "TicketUpdate",
+]

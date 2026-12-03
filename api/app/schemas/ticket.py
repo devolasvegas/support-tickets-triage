@@ -13,6 +13,19 @@ from pydantic import (
 
 from app.models.ticket import Category, PlanTier, Priority, Status
 
+type SortBy = Literal[
+    "status",
+    "priority",
+    "plan_tier",
+    "category",
+    "customer",
+    "assignee",
+    "created_at",
+    "sla_due_at",
+]
+
+type SortDir = Literal["asc", "desc"]
+
 
 class TicketRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -69,17 +82,8 @@ class TicketQuery(BaseModel):
     created_after: AwareDatetime | None = None
     sla_due_before: AwareDatetime | None = None
     sla_due_after: AwareDatetime | None = None
-    sort_by: Literal[
-        "status",
-        "priority",
-        "plan_tier",
-        "category",
-        "customer",
-        "assignee",
-        "created_at",
-        "sla_due_at",
-    ] = "created_at"
-    sort_dir: Literal["asc", "desc"] = "desc"
+    sort_by: SortBy = "created_at"
+    sort_dir: SortDir = "desc"
 
     @model_validator(mode="after")
     def is_valid_date_range(self) -> Self:
