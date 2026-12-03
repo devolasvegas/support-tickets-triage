@@ -1,9 +1,19 @@
 import base64
 import json
+from datetime import UTC, datetime
+from typing import get_args
 
 import pytest
 
-from app.pagination import Cursor, decode_cursor, encode_cursor
+from app.models.ticket import Priority, Status
+from app.pagination import (
+    SORT_VALUE_ADAPTERS,
+    Cursor,
+    decode_cursor,
+    encode_cursor,
+    restore_sort_by_value_type,
+)
+from app.schemas import SortBy
 
 
 @pytest.mark.parametrize(
@@ -87,3 +97,42 @@ def test_decode_reject_not_json() -> None:
 
     with pytest.raises(ValueError, match="Invalid cursor"):
         decode_cursor(payload)
+
+
+def test_sort_value_adapters_completeness() -> None:
+    assert set(SORT_VALUE_ADAPTERS) == set(get_args(SortBy.__value__))
+
+
+@pytest.mark.parametrize(
+    ("sort_by", "value", "expected"),
+    [
+        (
+            "created_at",
+            "2026-11-01T11:39:00.123456+00:00",
+            datetime(2026, 11, 1, 11, 39, 0, 123456, tzinfo=UTC),
+        ),
+        ("priority", "1", Priority.URGENT),
+        ("status", "pending", Status.PENDING),
+    ],
+    ids=["datetime", "priority", "status"],
+)
+def test_restore_sort_by_value_type(
+    sort_by: SortBy, value: str, expected: datetime | int | str
+) -> None:
+    result = restore_sort_by_value_type(
+        Cursor(sort_by=sort_by, sort_dir="asc", id=123456, value=value)
+    )
+    assert result == expected
+    if not isinstance(expected, datetime):
+        assert type(result) is type(expected)
+
+
+@pytest.mark.parametrize(
+    ("sort_by", "value"),
+    [("created_at", "banana"), ("priority", "9"), ("status", "banana")],
+    ids=["created_at", "priority", "status"],
+)
+def test_restore_sort_by_value_type_reject(sort_by: SortBy, value: str) -> None:
+    cursor = Cursor(sort_by=sort_by, sort_dir="asc", id=123456, value=value)
+    with pytest.raises(ValueError, match="Invalid cursor"):
+        restore_sort_by_value_type(cursor)
