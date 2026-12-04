@@ -75,8 +75,15 @@ def test_valid_decodes() -> None:
         VALID | {"foo": "bar"},
         VALID | {"value": 47364827},
         VALID | {"sort_by": "bananas"},
+        VALID | {"id": 2**31},
     ],
-    ids=["missing-fields", "extra-field", "wrong-val-type", "invalid-sort_by"],
+    ids=[
+        "missing-fields",
+        "extra-field",
+        "wrong-val-type",
+        "invalid-sort_by",
+        "huge-id",
+    ],
 )
 def test_decode_rejects(payload: dict[str, object]) -> None:
     raw = encode_payload(payload)

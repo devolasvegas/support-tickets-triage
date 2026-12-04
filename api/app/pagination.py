@@ -4,7 +4,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter
 
 from app.models.ticket import Category, PlanTier, Priority, Status
 from app.schemas import SortBy, SortDir
@@ -16,7 +16,7 @@ class Cursor(BaseModel):
     sort_by: SortBy
     sort_dir: SortDir
     value: str
-    id: int
+    id: int = Field(ge=1, le=2**31 - 1)
 
 
 def encode_cursor(cursor: Cursor) -> str:
