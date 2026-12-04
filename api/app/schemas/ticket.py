@@ -71,6 +71,7 @@ class TicketPage(BaseModel):
 class TicketQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    cursor: str | None = None
     limit: int = Field(20, ge=1, le=200)
     offset: int = Field(0, ge=0)
     status: list[Status] | None = None
