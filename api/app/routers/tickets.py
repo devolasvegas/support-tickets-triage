@@ -2,10 +2,11 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select, tuple_
 
 from app import db
 from app.models import Ticket
+from app.pagination import decode_cursor, restore_sort_by_value_type
 from app.schemas import TicketPage, TicketQuery, TicketRead, TicketUpdate
 from app.sla import recompute_sla_due_at
 
@@ -56,20 +57,42 @@ async def read_tickets(
     if query.sla_due_after is not None:
         conditions.append(Ticket.sla_due_at >= query.sla_due_after)
 
-    sort_column = getattr(Ticket, query.sort_by)
-    sort_clause = sort_column.desc() if query.sort_dir == "desc" else sort_column.asc()
+    sort_expr = (
+        func.coalesce(Ticket.assignee, "")
+        if query.sort_by == "assignee"
+        else getattr(Ticket, query.sort_by)
+    )
+    sort_clause = sort_expr.desc() if query.sort_dir == "desc" else sort_expr.asc()
     tie_breaker_clause = (
         Ticket.id.desc() if query.sort_dir == "desc" else Ticket.id.asc()
     )
 
-    tickets = (
-        await session.scalars(
-            select(Ticket)
-            .where(*conditions)
-            .order_by(sort_clause, tie_breaker_clause)
-            .limit(query.limit)
-            .offset(query.offset)
+    stmt = select(Ticket).where(*conditions).order_by(sort_clause, tie_breaker_clause)
+
+    if query.cursor is not None:
+        try:
+            cursor = decode_cursor(query.cursor)
+            restored_cursor_value = restore_sort_by_value_type(cursor)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422, detail="Invalid cursor format."
+            ) from exc
+
+        if cursor.sort_by != query.sort_by or cursor.sort_dir != query.sort_dir:
+            raise HTTPException(
+                status_code=422, detail="Cursor does not match sort_by/sort_dir."
+            )
+
+        keyset = (
+            tuple_(sort_expr, Ticket.id) < (restored_cursor_value, cursor.id)
+            if query.sort_dir == "desc"
+            else tuple_(sort_expr, Ticket.id) > (restored_cursor_value, cursor.id)
         )
+
+        stmt = stmt.where(keyset)
+
+    tickets = (
+        await session.scalars(stmt.limit(query.limit).offset(query.offset))
     ).all()
 
     return TicketPage.model_validate(
