@@ -6,7 +6,12 @@ from sqlalchemy import ColumnElement, func, select, tuple_
 
 from app import db
 from app.models import Ticket
-from app.pagination import decode_cursor, restore_sort_by_value_type
+from app.pagination import (
+    Cursor,
+    decode_cursor,
+    encode_cursor,
+    restore_sort_by_value_type,
+)
 from app.schemas import TicketPage, TicketQuery, TicketRead, TicketUpdate
 from app.sla import recompute_sla_due_at
 
@@ -91,12 +96,33 @@ async def read_tickets(
 
         stmt = stmt.where(keyset)
 
-    tickets = (
-        await session.scalars(stmt.limit(query.limit).offset(query.offset))
+    results = (
+        await session.scalars(stmt.limit(query.limit + 1).offset(query.offset))
     ).all()
 
+    has_next = len(results) > query.limit
+    items = results[: query.limit]
+    last_item = items[-1]
+
+    next_cursor = (
+        encode_cursor(
+            Cursor(
+                sort_by=query.sort_by,
+                sort_dir=query.sort_dir,
+                value=getattr(last_item, query.sort_by),
+                id=last_item.id,
+            )
+        )
+        if has_next and items
+        else None
+    )
+
     return TicketPage.model_validate(
-        {"data": tickets, "limit": query.limit, "offset": query.offset}
+        {
+            "data": items,
+            "limit": query.limit,
+            "cursor": next_cursor,
+        }
     )
 
 
