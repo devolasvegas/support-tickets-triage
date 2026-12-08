@@ -11,6 +11,7 @@ from app.pagination import (
     decode_cursor,
     encode_cursor,
     restore_sort_by_value_type,
+    serialize_sort_by_value_type,
 )
 from app.schemas import TicketPage, TicketQuery, TicketRead, TicketUpdate
 from app.sla import recompute_sla_due_at
@@ -96,32 +97,29 @@ async def read_tickets(
 
         stmt = stmt.where(keyset)
 
-    results = (
-        await session.scalars(stmt.limit(query.limit + 1).offset(query.offset))
-    ).all()
+    results = (await session.scalars(stmt.limit(query.limit + 1))).all()
 
     has_next = len(results) > query.limit
     items = results[: query.limit]
-    last_item = items[-1]
+    next_cursor: str | None = None
 
-    next_cursor = (
-        encode_cursor(
+    if has_next:
+        last_item = items[-1]
+
+        next_cursor = encode_cursor(
             Cursor(
                 sort_by=query.sort_by,
                 sort_dir=query.sort_dir,
-                value=getattr(last_item, query.sort_by),
+                value=serialize_sort_by_value_type(getattr(last_item, query.sort_by)),
                 id=last_item.id,
             )
         )
-        if has_next and items
-        else None
-    )
 
     return TicketPage.model_validate(
         {
             "data": items,
             "limit": query.limit,
-            "cursor": next_cursor,
+            "next_cursor": next_cursor,
         }
     )
 
