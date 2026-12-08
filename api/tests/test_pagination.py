@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import get_args
 
 import pytest
@@ -12,6 +12,7 @@ from app.pagination import (
     decode_cursor,
     encode_cursor,
     restore_sort_by_value_type,
+    serialize_sort_by_value_type,
 )
 from app.schemas import SortBy
 
@@ -143,3 +144,80 @@ def test_restore_sort_by_value_type_reject(sort_by: SortBy, value: str) -> None:
     cursor = Cursor(sort_by=sort_by, sort_dir="asc", id=123456, value=value)
     with pytest.raises(ValueError, match="Invalid cursor"):
         restore_sort_by_value_type(cursor)
+
+
+@pytest.mark.parametrize(
+    ("sort_by", "value", "expected"),
+    [
+        ("assignee", None, ""),
+        (
+            "created_at",
+            datetime(2026, 11, 1, 11, 39, 0, 123456, tzinfo=UTC),
+            datetime(2026, 11, 1, 11, 39, 0, 123456, tzinfo=UTC),
+        ),
+        (
+            "created_at",
+            datetime(
+                2026, 11, 1, 11, 39, 0, 123456, tzinfo=timezone(timedelta(hours=-5))
+            ),
+            datetime(
+                2026, 11, 1, 11, 39, 0, 123456, tzinfo=timezone(timedelta(hours=-5))
+            ),
+        ),
+        ("priority", Priority.HIGH, Priority.HIGH),
+        ("status", Status.PENDING, Status.PENDING),
+        ("customer", "Zoë", "Zoë"),
+    ],
+    ids=[
+        "unassigned",
+        "datetime-utc",
+        "datetime-non-utc",
+        "priority",
+        "status",
+        "customer",
+    ],
+)
+def test_serialize_restore_round_trip(
+    sort_by: SortBy, value: datetime | int | str | None, expected: datetime | int | str
+) -> None:
+    raw = serialize_sort_by_value_type(value)
+    result = restore_sort_by_value_type(
+        Cursor(
+            sort_by=sort_by,
+            sort_dir="asc",
+            value=raw,
+            id=12345,
+        )
+    )
+    assert result == expected
+    assert type(result) is type(expected)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (Priority.HIGH, "2"),
+        (Status.PENDING, "pending"),
+        (None, ""),
+        (
+            datetime(2026, 11, 1, 11, 39, 0, 123456, tzinfo=UTC),
+            "2026-11-01T11:39:00.123456+00:00",
+        ),
+        (
+            datetime(
+                2026, 11, 1, 11, 39, 0, 123456, tzinfo=timezone(timedelta(hours=-5))
+            ),
+            "2026-11-01T11:39:00.123456-05:00",
+        ),
+    ],
+    ids=["priority", "status", "none", "datetime", "datetime-non-utc"],
+)
+def test_serialize_sort_by_value_format(
+    value: datetime | int | str | None, expected: str
+) -> None:
+    assert serialize_sort_by_value_type(value) == expected
+
+
+def test_serialize_sort_by_value_reject() -> None:
+    with pytest.raises(AssertionError):
+        serialize_sort_by_value_type(date(2026, 11, 1))  # pyright: ignore[reportArgumentType]
