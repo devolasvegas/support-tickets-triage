@@ -2,7 +2,7 @@ import base64
 from collections.abc import Mapping
 from datetime import datetime
 from types import MappingProxyType
-from typing import Any
+from typing import Any, assert_never
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -51,3 +51,17 @@ def restore_sort_by_value_type(cursor: Cursor) -> datetime | int | str:
         return SORT_VALUE_ADAPTERS[cursor.sort_by].validate_python(cursor.value)
     except ValueError as exc:
         raise ValueError("Invalid cursor format.") from exc
+
+
+def serialize_sort_by_value_type(value: datetime | int | str | None) -> str:
+    match value:
+        case str():
+            return str(value)
+        case int():
+            return str(int(value))
+        case datetime():
+            return value.isoformat()
+        case None:
+            return ""
+        case _:
+            assert_never(value)
