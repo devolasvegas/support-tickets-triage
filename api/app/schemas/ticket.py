@@ -65,7 +65,7 @@ class TicketUpdate(BaseModel):
 class TicketPage(BaseModel):
     data: list[TicketRead]
     limit: int
-    offset: int
+    next_cursor: str | None = None
 
 
 class TicketQuery(BaseModel):
@@ -73,7 +73,6 @@ class TicketQuery(BaseModel):
 
     cursor: str | None = None
     limit: int = Field(20, ge=1, le=200)
-    offset: int = Field(0, ge=0)
     status: list[Status] | None = None
     priority: list[Priority] | None = None
     plan_tier: list[PlanTier] | None = None
