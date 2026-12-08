@@ -20,6 +20,9 @@ dev = [
     "ruff>=0.17.2",
 ]
 
+[tool.ruff.lint]
+extend-select = ["ANN", "I"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
 
