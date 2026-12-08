@@ -13,13 +13,13 @@ A review queue for support tickets. Agents filter and sort a large ticket queue,
 
 ## Stack
 
-| Layer | Tools |
-|---|---|
+| Layer    | Tools                                                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend | Next.js (App Router), TypeScript, TanStack Query, TanStack Table, TanStack Virtual, typed client generated from the API's OpenAPI spec |
-| Backend | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, PostgreSQL |
-| AI | Anthropic API with tool use for structured output |
-| Tooling | uv, Ruff, pytest, httpx, Docker Compose |
-| Ops | Sentry (frontend and backend, connected tracing), GitHub Actions |
+| Backend  | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, PostgreSQL                                                        |
+| AI       | Anthropic API with tool use for structured output                                                                                      |
+| Tooling  | uv, Ruff, pytest, httpx, Docker Compose                                                                                                |
+| Ops      | Sentry (frontend and backend, connected tracing), GitHub Actions                                                                       |
 
 ## Repository layout
 
@@ -34,7 +34,21 @@ _Setup instructions will be added as each part is built._
 
 ## Decisions and trade-offs
 
-_To be written as the project develops._
+### Cursor-Based Pagination
+
+This project implements cursor-based (keyset) pagination, which uses an opaque base64-encoded cursor and sorting on a chosen column with `id` as a tiebreaker.
+
+With offset-based pagination, Postgres reads then discards preceding rows. Any rows inserted or deleted between requests shift every later page and clients can have missing or duplicated rows. A keyset query goes straight to its starting point in the index (once indexes are added).
+
+Unassigned rows ("assignee" hasn't been set) sort with "" as the assignee, and will come first in ascending order.
+
+Fetching `limit + 1` means that there is no empty page at the end of the results.
+
+### Trade-Offs
+
+- Clients can't jump straight to page N. They can only page forward.
+- A ticket whose sort-by value gets changed in between requests can get missed or appear twice.
+- Changing the sort invalidates the cursor (the API returns 422).
 
 ## Possible extensions
 
